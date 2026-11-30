@@ -1,14 +1,54 @@
 import pandas as pd
 
 
-def calculate_var_changes(day4_df, day5_df, day6_df):
+def calculate_var_changes(
+    history_df,
+    current_day_df
+):
 
-    # =====================
-    # Trade Level
-    # =====================
+    # -----------------------------
+    # Identify dates
+    # -----------------------------
 
-    merged = day6_df.merge(
-        day5_df[
+    history_df["Business_Date"] = pd.to_datetime(
+        history_df["Business_Date"]
+    )
+
+    previous_dates = sorted(
+        history_df["Business_Date"].unique()
+    )
+    if len(previous_dates) < 2:
+        raise ValueError(
+        "At least two historical days are required "
+        "to calculate Gamma."
+    )
+
+    previous_day = previous_dates[-1]
+
+    previous_previous_day = previous_dates[-2]
+
+    # -----------------------------
+    # Extract datasets
+    # -----------------------------
+
+    day_minus_1 = history_df[
+        history_df["Business_Date"]
+        ==
+        previous_day
+    ].copy()
+
+    day_minus_2 = history_df[
+        history_df["Business_Date"]
+        ==
+        previous_previous_day
+    ].copy()
+
+    # -----------------------------
+    # Trade Level Merge
+    # -----------------------------
+
+    merged = current_day_df.merge(
+        day_minus_1[
             [
                 "Trade_ID",
                 "Trade_VaR_Contribution"
@@ -19,58 +59,79 @@ def calculate_var_changes(day4_df, day5_df, day6_df):
         suffixes=("", "_Previous")
     )
 
-    merged["Previous_Trade_VaR_Contribution"] = (
-        merged["Trade_VaR_Contribution_Previous"]
+    merged[
+        "Previous_Trade_VaR_Contribution"
+    ] = (
+        merged[
+            "Trade_VaR_Contribution_Previous"
+        ]
     )
+    merged.drop(
+    columns=[
+        "Trade_VaR_Contribution_Previous"
+    ],
+    inplace=True
+)
 
     merged["Trade_Delta_VaR"] = (
         merged["Trade_VaR_Contribution"]
         -
-        merged["Previous_Trade_VaR_Contribution"]
+        merged[
+            "Previous_Trade_VaR_Contribution"
+        ]
     )
 
-    # =====================
-    # Day 4 Data
-    # =====================
+    # -----------------------------
+    # Day Minus 1 Metrics
+    # -----------------------------
 
-    day4_desk = (
-        day4_df
+    day_minus_1_metrics = (
+        day_minus_1
         .groupby("Desk_ID")
         .agg(
-            Day4_VaR=("Desk_VaR", "first")
+            Previous_Desk_VaR=(
+                "Desk_VaR",
+                "first"
+            ),
+            Previous_Capital=(
+                "Desk_Capital",
+                "first"
+            )
         )
         .reset_index()
     )
 
-    # =====================
-    # Day 5 Data
-    # =====================
+    # -----------------------------
+    # Day Minus 2 Metrics
+    # -----------------------------
 
-    day5_desk = (
-        day5_df
+    day_minus_2_metrics = (
+        day_minus_2
         .groupby("Desk_ID")
         .agg(
-            Previous_Desk_VaR=("Desk_VaR", "first"),
-            Previous_Capital=("Desk_Capital", "first")
+            DayMinus2_VaR=(
+                "Desk_VaR",
+                "first"
+            )
         )
         .reset_index()
     )
 
     merged = merged.merge(
-        day5_desk,
+        day_minus_1_metrics,
         on="Desk_ID",
         how="left"
     )
 
     merged = merged.merge(
-        day4_desk,
+        day_minus_2_metrics,
         on="Desk_ID",
         how="left"
     )
 
-    # =====================
+    # -----------------------------
     # Desk Delta
-    # =====================
+    # -----------------------------
 
     merged["Desk_Delta_VaR"] = (
         merged["Desk_VaR"]
@@ -78,29 +139,33 @@ def calculate_var_changes(day4_df, day5_df, day6_df):
         merged["Previous_Desk_VaR"]
     )
 
-    # =====================
+    # -----------------------------
     # Previous Delta
-    # =====================
+    # -----------------------------
 
-    merged["Previous_Desk_Delta_VaR"] = (
+    merged[
+        "Previous_Desk_Delta_VaR"
+    ] = (
         merged["Previous_Desk_VaR"]
         -
-        merged["Day4_VaR"]
+        merged["DayMinus2_VaR"]
     )
 
-    # =====================
+    # -----------------------------
     # Desk Gamma
-    # =====================
+    # -----------------------------
 
     merged["Desk_Gamma_VaR"] = (
         merged["Desk_Delta_VaR"]
         -
-        merged["Previous_Desk_Delta_VaR"]
+        merged[
+            "Previous_Desk_Delta_VaR"
+        ]
     )
 
-    # =====================
-    # Capital
-    # =====================
+    # -----------------------------
+    # Capital Change
+    # -----------------------------
 
     merged["Capital_Change"] = (
         merged["Desk_Capital"]
@@ -108,4 +173,10 @@ def calculate_var_changes(day4_df, day5_df, day6_df):
         merged["Previous_Capital"]
     )
 
+    merged.drop(
+        columns=[
+            "DayMinus2_VaR"
+        ],
+        inplace=True
+    )
     return merged
