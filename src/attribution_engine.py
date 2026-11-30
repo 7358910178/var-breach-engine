@@ -3,19 +3,19 @@ import pandas as pd
 
 def calculate_attribution(df):
 
-# -------------------------
-# Initialize
-# -------------------------
+    # --------------------------------
+    # Initialize
+    # --------------------------------
 
-    df["Trade_Rank"] = 0
+    df["Trade_Rank"] = None
 
-    df["Top_Contributor_Flag"] = "N"
+    df["Top_Contributor_Flag"] = ""
 
-    df["Breach_Attribution_Pct"] = 0.0
+    df["Breach_Attribution_Pct"] = None
 
-    # -------------------------
+    # --------------------------------
     # Process only breached desks
-    # -------------------------
+    # --------------------------------
 
     breached_desks = df[
         df["Breach_Flag"] == "Y"
@@ -27,7 +27,10 @@ def calculate_attribution(df):
             df["Desk_ID"] == desk
         ]
 
+        # --------------------------------
         # Rank trades
+        # --------------------------------
+
         ranks = (
             desk_df[
                 "Trade_VaR_Contribution"
@@ -43,7 +46,19 @@ def calculate_attribution(df):
             "Trade_Rank"
         ] = ranks
 
-        # Top contributor
+        # --------------------------------
+        # Default breached trades = N
+        # --------------------------------
+
+        df.loc[
+            desk_df.index,
+            "Top_Contributor_Flag"
+        ] = "N"
+
+        # --------------------------------
+        # Identify top contributor
+        # --------------------------------
+
         top_index = desk_df[
             "Trade_VaR_Contribution"
         ].idxmax()
@@ -53,22 +68,25 @@ def calculate_attribution(df):
             "Top_Contributor_Flag"
         ] = "Y"
 
+        # --------------------------------
         # Attribution %
+        # --------------------------------
+
         total = desk_df[
             "Trade_VaR_Contribution"
         ].sum()
 
-        df.loc[
-            desk_df.index,
-            "Breach_Attribution_Pct"
-        ] = (
-            desk_df[
-                "Trade_VaR_Contribution"
-            ]
-            /
-            total
-            *
-            100
-        ).round(2)
+        if total > 0:
+
+            df.loc[
+                desk_df.index,
+                "Breach_Attribution_Pct"
+            ] = (
+                desk_df[
+                    "Trade_VaR_Contribution"
+                ]
+                / total
+                * 100
+            ).round(2)
 
     return df
