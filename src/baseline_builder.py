@@ -1,27 +1,27 @@
-# import pandas as pd
-
-# def load_history():
-
-#     path = "data/historical/Historical_Baseline_Days1_5_V2.csv"
-
-#     df = pd.read_csv(path)
-
-#     print(df.head())
-
-#     return df
-
-#! process 2
-
 import pandas as pd
+from pathlib import Path
 
 
 def load_history():
+    historical_folder = Path("data/historical")
+    files = sorted(historical_folder.glob("*.csv"))
 
-    path = "data/historical/Historical_Baseline_Days1_5_V2.csv"
+    if not files:
+        raise FileNotFoundError(
+            "No historical CSV files found in data/historical"
+        )
 
-    df = pd.read_csv(path)
+    all_data = [
+        pd.read_csv(file)
+        for file in files
+    ]
 
-    return df
+    history = pd.concat(
+        all_data,
+        ignore_index=True
+    )
+
+    return history
 
 
 def calculate_baseline_metrics(df):

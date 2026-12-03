@@ -1,29 +1,25 @@
 # VaR Change Detection & Breach Attribution Engine
 
-## Objective
+## Features
 
-Detect VaR breaches, calculate VaR changes, identify breaching desks and trades, and enrich the uploaded file.
+- Trade Delta VaR
+- Desk Delta VaR
+- Desk Gamma VaR
+- Capital Change
+- VaR Breach Detection
+- Trade Attribution
+- Excel Export
 
 ## Input
 
-Daily trading file containing:
-
+Daily CSV containing:
 - Trades
 - Desk VaR
 - Desk Capital
 - Desk VaR Limit
 
-## Output
-
-Enriched Excel report with:
-
-- Trade Delta
-- Desk Delta
-- Capital Change
-- Breach Flag
-- Trade Rank
-- Breach Attribution %
-
 ## Run
+
+pip install -r requirements.txt
 
 python src/main.py
