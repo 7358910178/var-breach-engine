@@ -6,8 +6,9 @@ def generate_breach_summary(df):
     summaries = []
 
     breached_desks = (
-        df[df["Breach_Flag"] == "Y"]
-        ["Desk_ID"]
+        df[
+            df["Breach_Flag"] == "Y"
+        ]["Desk_ID"]
         .unique()
     )
 
@@ -15,7 +16,7 @@ def generate_breach_summary(df):
 
         desk_df = df[
             df["Desk_ID"] == desk
-        ]
+        ].copy()
 
         desk_var = float(
             desk_df["Desk_VaR"].iloc[0]
@@ -44,7 +45,8 @@ def generate_breach_summary(df):
         top_trades = (
             desk_df
             .sort_values(
-                "Trade_Rank"
+                by="Breach_Attribution_Pct",
+                ascending=False
             )
             .head(3)
         )
@@ -61,8 +63,10 @@ def generate_breach_summary(df):
         summary = (
             f"Desk {desk} breached its VaR limit by "
             f"{breach_amount:,.0f}. "
+            f"Current VaR was {desk_var:,.0f} "
+            f"against a limit of {desk_limit:,.0f}. "
             f"Desk Delta VaR was {delta_var:,.0f} "
-            f"and Gamma VaR was {gamma_var:,.0f}. "
+            f"and Desk Gamma VaR was {gamma_var:,.0f}. "
             f"Capital changed by {capital_change:,.0f}. "
             f"Top contributing trades were "
             f"{', '.join(trade_text)}."
@@ -76,8 +80,9 @@ def generate_breach_summary(df):
 def generate_management_summary(df):
 
     breached_desks = (
-        df[df["Breach_Flag"] == "Y"]
-        ["Desk_ID"]
+        df[
+            df["Breach_Flag"] == "Y"
+        ]["Desk_ID"]
         .nunique()
     )
 
