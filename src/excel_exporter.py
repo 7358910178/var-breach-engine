@@ -23,8 +23,7 @@ def export_excel(df, report_name=None):
     if report_name:
 
         output_name = (
-            f"{Path(report_name).stem}"
-            "_Enriched.xlsx"
+            f"{Path(report_name).stem}_Enriched.xlsx"
         )
 
     elif "Business_Date" in df.columns:
@@ -34,38 +33,18 @@ def export_excel(df, report_name=None):
         ).iloc[0].strftime("%Y%m%d")
 
         output_name = (
-            f"{business_date}"
-            "_Enriched.xlsx"
+            f"{business_date}_Enriched.xlsx"
         )
 
     else:
 
-        output_name = (
-            "VaR_Enriched.xlsx"
-        )
+        output_name = "VaR_Enriched.xlsx"
 
-    output_file = (
-        output_folder
-        / output_name
-    )
+    output_file = output_folder / output_name
 
     # --------------------------------
-    # Create summary dataframes
+    # Executive Summary
     # --------------------------------
-
-    summary_rows = []
-
-    for item in generate_breach_summary(df):
-
-        summary_rows.append(
-            {
-                "Summary": item
-            }
-        )
-
-    summary_df = pd.DataFrame(
-        summary_rows
-    )
 
     executive_df = pd.DataFrame(
         {
@@ -77,7 +56,18 @@ def export_excel(df, report_name=None):
     )
 
     # --------------------------------
-    # Breach Desk Summary Sheet
+    # Breach Narrative Summary
+    # --------------------------------
+
+    summary_df = pd.DataFrame(
+        {
+            "Summary":
+            generate_breach_summary(df)
+        }
+    )
+
+    # --------------------------------
+    # Desk Summary Sheet
     # --------------------------------
 
     breach_summary_df = (
@@ -110,11 +100,7 @@ def export_excel(df, report_name=None):
         .reset_index()
     )
 
-    # --------------------------------
-    # Top Trade Per Breached Desk
-    # --------------------------------
-
-    top_trades = (
+    top_trade_df = (
         df[
             df[
                 "Top_Contributor_Flag"
@@ -130,14 +116,90 @@ def export_excel(df, report_name=None):
 
     breach_summary_df = (
         breach_summary_df.merge(
-            top_trades,
+            top_trade_df,
             on="Desk_ID",
             how="left"
         )
     )
 
     # --------------------------------
-    # Write Excel
+    # Top 10 Trades Sheet
+    # --------------------------------
+
+    top10_rows = []
+
+    breached_desks = (
+        df[
+            df["Breach_Flag"] == "Y"
+        ]["Desk_ID"].unique()
+    )
+
+    for desk in breached_desks:
+
+        desk_top10 = (
+            df[
+                (df["Desk_ID"] == desk)
+                &
+                (df["Breach_Flag"] == "Y")
+            ]
+            .sort_values(
+                by="Breach_Attribution_Pct",
+                ascending=False
+            )
+            .head(10)
+        )
+
+        top10_rows.append(
+            desk_top10
+        )
+
+    if top10_rows:
+
+        top10_df = pd.concat(
+            top10_rows,
+            ignore_index=True
+        )
+
+    else:
+
+        top10_df = pd.DataFrame()
+
+    # --------------------------------
+    # Results Sheet Ordering
+    # --------------------------------
+
+    breached_df = (
+        df[
+            df["Breach_Flag"] == "Y"
+        ]
+        .sort_values(
+            by=[
+                "Desk_ID",
+                "Breach_Attribution_Pct"
+            ],
+            ascending=[
+                True,
+                False
+            ]
+        )
+    )
+
+    non_breached_df = (
+        df[
+            df["Breach_Flag"] != "Y"
+        ]
+    )
+
+    results_df = pd.concat(
+        [
+            breached_df,
+            non_breached_df
+        ],
+        ignore_index=True
+    )
+
+    # --------------------------------
+    # Write Workbook
     # --------------------------------
 
     with pd.ExcelWriter(
@@ -145,9 +207,9 @@ def export_excel(df, report_name=None):
         engine="xlsxwriter"
     ) as writer:
 
-        # Main Results
+        # Results
 
-        df.to_excel(
+        results_df.to_excel(
             writer,
             sheet_name="Results",
             index=False
@@ -161,7 +223,7 @@ def export_excel(df, report_name=None):
             index=False
         )
 
-        # Breach Narrative
+        # Breach Summary
 
         summary_df.to_excel(
             writer,
@@ -169,13 +231,33 @@ def export_excel(df, report_name=None):
             index=False
         )
 
-        # Management Summary
+        # Desk Summary
 
         breach_summary_df.to_excel(
             writer,
             sheet_name="Desk_Summary",
             index=False
         )
+
+        # Top 10 Trades
+
+        if not top10_df.empty:
+
+            top10_df[
+                [
+                    "Desk_ID",
+                    "Trade_ID",
+                    "Trade_Rank",
+                    "Trade_VaR_Contribution",
+                    "Trade_Delta_VaR",
+                    "Breach_Attribution_Pct",
+                    "Top_Contributor_Flag"
+                ]
+            ].to_excel(
+                writer,
+                sheet_name="Top10_Trades",
+                index=False
+            )
 
         workbook = writer.book
 
@@ -195,7 +277,5 @@ def export_excel(df, report_name=None):
             )
 
     print(
-        f"Excel exported: "
-        f"{output_file}"
+        f"Excel exported: {output_file}"
     )
-    

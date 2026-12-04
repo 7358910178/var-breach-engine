@@ -5,3 +5,6 @@ __pycache__/
 data/output/*.xlsx
 
 .vscode/
+data/archive/
+data/output/
+data/historical/Download*.csv
